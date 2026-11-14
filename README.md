@@ -25,6 +25,27 @@ dot -V
 pytest --version
 ```
 
+## Installation (pour l'utiliser depuis n'importe quel dossier)
+
+Dans l'environnement activé (`conda activate automate-env-clean`), depuis le
+dossier du projet :
+
+```bash
+pip install -e . --no-deps
+```
+
+`-e` (mode éditable) : vos modifications du code sont prises en compte sans
+réinstaller. `--no-deps` : on ne touche pas à `automata-lib`, déjà installée
+par le script `setup_*`. Vérification, depuis un autre dossier :
+
+```bash
+cd ~ && python -c "import automata_extensions; print(automata_extensions.__file__)"
+```
+
+Les notebooks (`TD3.ipynb`, etc.) trouvent alors `automata_extensions`, où
+qu'ils soient rangés. Sans installation, il faut lancer Jupyter depuis le
+dossier du projet ou définir `PYTHONPATH`.
+
 ## Usage
 
 ```python
@@ -125,6 +146,7 @@ tests/
 ├── test_quotients_algebre.py    # phase 7a (quotients, monoïde, morphismes, préfixes)
 ├── test_pas_a_pas.py            # phase 8 (mode pas à pas)
 ├── test_guide.py                # exécute les extraits de GUIDE.md
+├── test_packaging.py            # garde-fou pour `pip install -e .`
 └── test_mixins_visualisation.py # phase 6
 ```
 
