@@ -1,7 +1,6 @@
 """
-Réservé aux futurs mixins pour les automates à pile (PDA/DPDA).
+Emplacement prévu pour de futurs mixins des automates à pile (PDA/DPDA).
 
-Statut : phase 7, aucun algorithme n'est encore précisé. Fichier
-présent uniquement pour que la structure du projet corresponde à
-l'arborescence validée.
+Volontairement vide : la documentation du projet ne décrit aucune
+extension pour les automates à pile (voir `pda/dpda.py`).
 """

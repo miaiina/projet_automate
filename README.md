@@ -130,9 +130,9 @@ automata_extensions/
 │       ├── grammaire.py       # to_grammar, derivation_tree
 │       └── visualisation.py   # dot, svg/png/pdf, tikz/latex, table, trace, animation
 ├── grammar/ # grammar.py : Grammar, Rule, DerivationStep (phase 5)
-├── pda/   # squelette, phase 7 (algorithmes non précisés)
-├── regex/ # regex.py : arbre d'expressions, analyseur, Thompson (phases 3b, 3c) ; mixins/ vide, phase 7
-└── tm/    # squelette, phase 7
+├── pda/   # ExtendedDPDA : sous-classe d'automata-lib, sans extension (phase 7b)
+├── regex/ # regex.py : arbre d'expressions, analyseur, Thompson (phases 3b, 3c)  ; mixins/ vide
+└── tm/    # ExtendedDTM : sous-classe d'automata-lib, sans extension (phase 7b)
 
 tests/
 ├── conftest.py                  # fixtures (automates du poly d'exercices)
@@ -147,6 +147,7 @@ tests/
 ├── test_pas_a_pas.py            # phase 8 (mode pas à pas)
 ├── test_guide.py                # exécute les extraits de GUIDE.md
 ├── test_packaging.py            # garde-fou pour `pip install -e .`
+├── test_squelettes.py           # phase 7b : pda/tm importables
 └── test_mixins_visualisation.py # phase 6
 ```
 
@@ -169,4 +170,4 @@ pytest tests/test_mixins_analyse.py -v # un mixin en particulier
 - [x] Phase 6 — visualisation : `dot`, `svg`/`png`/`pdf`/`save` (Graphviz), `tikz`/`latex`, `transition_table`, `execution_trace`, `animate`, affichage automatique en notebook
 - [x] Phase 7a — rattrapage de la doc : graphe (`is_accessible`, `reachable_states`, `bfs`, `dfs`, `has_cycle`, `strongly_connected_components`, `induced_subautomaton`, `copy`...), quotients (`left_quotient_word`, `right_quotient_word`, `residual_automaton`, `quotient_by`), algèbre (`syntactic_monoid`, `is_morphism_to`, `project`, `is_prefix_closed`, `prefix_closed_sublanguage`), `is_deterministic`, `is_universal`
 - [x] Phase 8 — mode pas à pas : `determinization_steps`/`determinization_table`, `moore_partitions`/`moore_partitions_str`, `to_regex_steps`/`to_regex_steps_str` (avec choix de l'ordre d'élimination) ; guide d'utilisation `GUIDE.md` testé
-- [ ] Phase 7b — squelettes pda/regex/tm (en attente de précisions)
+- [x] Phase 7b — `pda/`, `tm/` : sous-classes minces d'automata-lib, **volontairement sans extension** (la documentation les traite comme hors du cadre des automates finis et ne décrit aucune extension pour eux) ; `regex/mixins/` vide (les algorithmes sur les expressions sont dans `regex/regex.py` et `fa/mixins/conversions.py`)

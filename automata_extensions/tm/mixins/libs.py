@@ -1,5 +1,6 @@
 """
-Réservé aux futurs mixins pour les machines de Turing (TM/DTM).
+Emplacement prévu pour de futurs mixins des machines de Turing (TM/DTM).
 
-Statut : phase 7, aucun algorithme n'est encore précisé.
+Volontairement vide : la documentation du projet ne décrit aucune
+extension pour les machines de Turing (voir `tm/dtm.py`).
 """
