@@ -366,3 +366,41 @@ def automate_fig_3_1_f():
         initial_state='1',
         final_states={'2'},
     )
+
+
+# ---------------------------------------------------------------------
+# Autres automates de TD3 (exercices 15 et 16), pour figer to_regex_optimum
+# ---------------------------------------------------------------------
+
+@pytest.fixture
+def automate_15_7_bis():
+    """TD3, exercice 15.7 : DFA de 11 états (les états portent des noms de
+    plusieurs caractères)."""
+    return ExtendedDFA(
+        states={'q0', 'qa', 'qb', 'qaa', 'qab', 'qba', 'qbb',
+                'Sab', 'Sba', 'Saa', 'T'},
+        input_symbols={'a', 'b'},
+        transitions={
+            'q0':  {'a': 'qa',  'b': 'qb'},
+            'qa':  {'a': 'qaa', 'b': 'qab'},
+            'qb':  {'a': 'qba', 'b': 'qbb'},
+            'qaa': {'a': 'T',   'b': 'Sab'},
+            'qab': {'a': 'Sba', 'b': 'T'},
+            'qba': {'a': 'Saa', 'b': 'T'},
+            'qbb': {'a': 'T',   'b': 'T'},
+            'Saa': {'a': 'T',   'b': 'Sab'},
+            'Sab': {'a': 'Sba', 'b': 'T'},
+            'Sba': {'a': 'Saa', 'b': 'T'},
+            'T':   {'a': 'T',   'b': 'T'},
+        },
+        initial_state='q0',
+        final_states={'Sab', 'Sba', 'Saa'},
+    )
+
+
+@pytest.fixture
+def automate_16_7():
+    """TD3, exercice 16.7 : NFA de Thompson de (a|b|c)*b(a|b|c)."""
+    return ExtendedNFA.from_regex(
+        "(a|b|c)*b(a|b|c)", input_symbols={'a', 'b', 'c'}
+    )

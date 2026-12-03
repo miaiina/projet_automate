@@ -99,7 +99,11 @@ tests :
 - `to_regex()` reproduit exactement le texte des TD (toute union entre
   parenthèses, parenthèses doublées sous une étoile) ;
 - `to_regex_optimum()` donne une expression de même langage que celle du
-  cours, mais pas forcément écrite de la même façon.
+  cours, jamais plus longue sur les exemples de TD3 ; elle est écrite à
+  l'identique dans la moitié des cas (à longueur égale, on garde la
+  première dans l'ordre alphabétique, comme le cours), et parfois plus
+  courte. Le résultat ne dépend pas de la graine de hachage de Python :
+  deux sessions donnent le même texte.
 
 Pour rejouer un notebook de bout en bout avec votre environnement :
 

@@ -157,7 +157,7 @@ class ConversionsMixin:
         complexité que `determinize`."""
         from ..dfa import ExtendedDFA  # import local : évite un cycle
 
-        symboles = set(self.input_symbols) - {EPSILON}
+        symboles = sorted(set(self.input_symbols) - {EPSILON}, key=str)
         initial = frozenset(self.epsilon_closure_of_set(etats_initiaux))
         transitions = {}
         a_traiter = [initial]
@@ -179,7 +179,7 @@ class ConversionsMixin:
 
         return ExtendedDFA(
             states=set(transitions),
-            input_symbols=symboles,
+            input_symbols=set(symboles),
             transitions=transitions,
             initial_state=initial,
             final_states={
@@ -253,6 +253,17 @@ class ConversionsMixin:
         epsilon-transition, sinon la lettre."""
         return EPS if symbole == EPSILON else Sym(symbole)
 
+    def _aretes_canoniques(self):
+        """Transitions (source, symbole, cible) dans un ordre fixe
+        (états puis symboles dans l'ordre alphabétique). Les ensembles de
+        Python n'ont pas d'ordre garanti d'une exécution à l'autre : sans
+        ce tri, l'ordre des termes d'une expression produite (`a|b` ou
+        `b|a`) changerait d'une session à l'autre."""
+        return sorted(
+            self._labeled_edges(),
+            key=lambda t: (_cle_tri(t[0]), t[1], _cle_tri(t[2])),
+        )
+
     def _eliminer_etats(self, ordre, simplificateur=None, journal=None):
         """Élimination d'états : renvoie l'expression (noeud d'arbre) du
         langage reconnu.
@@ -277,13 +288,13 @@ class ConversionsMixin:
         taille peut croître exponentiellement dans le pire cas).
         """
         table = {}
-        for source, symbole, cible in self._labeled_edges():
+        for source, symbole, cible in self._aretes_canoniques():
             cle = (source, cible)
             table[cle] = alt(table.get(cle, EMPTY), self._etiquette(symbole))
 
         debut, fin = object(), object()
         table[(debut, self.initial_state)] = EPS
-        for final in self.final_states:
+        for final in sorted(self.final_states, key=_cle_tri):
             table[(final, fin)] = alt(table.get((final, fin), EMPTY), EPS)
 
         def instantane():
@@ -337,12 +348,13 @@ class ConversionsMixin:
 
         Complexité : O(|Q|³) opérations sur des expressions.
         """
-        equations = {etat: {} for etat in self.states}
+        etats = sorted(self.states, key=_cle_tri)
+        equations = {etat: {} for etat in etats}
         constantes = {
             etat: (EPS if etat in self.final_states else EMPTY)
-            for etat in self.states
+            for etat in etats
         }
-        for source, symbole, cible in self._labeled_edges():
+        for source, symbole, cible in self._aretes_canoniques():
             equations[source][cible] = alt(
                 equations[source].get(cible, EMPTY), self._etiquette(symbole)
             )
@@ -357,7 +369,7 @@ class ConversionsMixin:
                 for j in equations[k]:
                     equations[k][j] = appliquer(cat(etoile, equations[k][j]))
                 constantes[k] = appliquer(cat(etoile, constantes[k]))
-            for i in self.states:
+            for i in etats:
                 if i == k or k not in equations[i]:
                     continue
                 coefficient = equations[i].pop(k)
@@ -393,12 +405,16 @@ class ConversionsMixin:
 
     def _meilleure_expression(self, methode):
         """Applique `methode(ordre, simplificateur)` pour chaque ordre
-        candidat et garde l'expression écrite la plus courte (la
-        première en cas d'égalité)."""
+        candidat et garde l'expression écrite la plus courte ; à longueur
+        égale, la première dans l'ordre alphabétique du texte (ce qui rend
+        le choix indépendant de l'ordre dans lequel on essaie les
+        éliminations)."""
         meilleure = None
         for ordre in self._ordres_candidats():
             texte = to_string(simplify(methode(ordre, simplify)))
-            if meilleure is None or len(texte) < len(meilleure):
+            if meilleure is None or (len(texte), texte) < (
+                len(meilleure), meilleure
+            ):
                 meilleure = texte
         return meilleure
 

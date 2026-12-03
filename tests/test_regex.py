@@ -321,3 +321,146 @@ def test_styles_de_parentheses():
     assert to_string(cat(a, alt(b, c)), verbeux=True) == "a(b|c)"
     assert to_string(star(cat(a, b)), verbeux=True) == "(ab)*"
     assert to_string(alt(a, EPS), verbeux=True) == "(a|())"
+
+
+# ---------------------------------------------------------------------
+# to_regex_optimum : reproductibilité, qualité, comparaison avec le cours
+# ---------------------------------------------------------------------
+
+def test_optimum_identique_aux_sorties_du_cours_td3(
+    automate_fig_3_1_d, automate_fig_3_1_e, automate_fig_3_1_f,
+    automate_16_7,
+):
+    # Textes exacts enregistrés dans TD3 : à longueur égale, le cours garde
+    # l'expression la première dans l'ordre alphabétique.
+    assert automate_fig_3_1_d.to_regex_optimum() == "(b|ab*ab*a)*ab*"
+    assert automate_fig_3_1_e.to_regex_optimum() == "(aaa)*a"
+    assert automate_fig_3_1_f.to_regex_optimum() == (
+        "(ba)*(a|bb)(ab|(b|aa)(ba)*(a|bb))*"
+    )
+    assert automate_16_7.to_regex_optimum() == "(a|b|c)*b(a|b|c)"
+
+
+def test_optimum_jamais_plus_long_que_le_cours_td3(automate_15_7_bis):
+    # Le cours donne (47 caractères) :
+    du_cours = "aab|baa(()|b)|((()|b)a|())aba(aba)*(()|a(()|b))"
+    obtenu = automate_15_7_bis.to_regex_optimum()
+    assert len(obtenu) <= len(du_cours)
+    # Écrites différemment, mais de même langage (vraie équivalence).
+    a = ExtendedNFA.from_regex(obtenu, input_symbols={'a', 'b'})
+    b = ExtendedNFA.from_regex(du_cours, input_symbols={'a', 'b'})
+    assert a.is_equivalent(b)
+    assert automate_15_7_bis.is_equivalent(a)
+
+
+def test_optimum_ne_depend_pas_de_la_graine_de_hachage_de_python():
+    # L'ordre des éléments d'un ensemble de chaînes change d'une exécution
+    # de Python à l'autre (PYTHONHASHSEED). Les expressions produites ne
+    # doivent pas en dépendre : on relance le même calcul avec plusieurs
+    # graines et on compare les résultats.
+    import os
+    import subprocess
+    import sys
+
+    programme = (
+        "from automata_extensions.fa import ExtendedNFA\n"
+        "n = ExtendedNFA(states={'1','2','3'}, input_symbols={'a','b','c'},\n"
+        "    transitions={'1': {'a': {'1'}, 'b': {'1','2'}, 'c': {'1'}},\n"
+        "                 '2': {'a': {'3'}, 'b': {'3'}, 'c': {'3'}}, '3': {}},\n"
+        "    initial_state='1', final_states={'3'})\n"
+        "d = n.to_dfa()\n"
+        "for m in (d.to_regex, d.to_regex_arden, d.to_regex_optimum, "
+        "d.to_regex_arden_optimum, n.to_regex, n.to_regex_optimum):\n"
+        "    print(m())\n"
+    )
+    racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    resultats = set()
+    for graine in ("0", "1", "2", "3"):
+        environnement = dict(os.environ, PYTHONHASHSEED=graine)
+        environnement["PYTHONPATH"] = os.pathsep.join(
+            [racine] + [p for p in sys.path if p]
+        )
+        sortie = subprocess.run(
+            [sys.executable, "-c", programme], capture_output=True,
+            text=True, env=environnement, cwd=racine,
+        )
+        assert sortie.returncode == 0, sortie.stderr
+        resultats.add(sortie.stdout)
+    assert len(resultats) == 1
+
+
+# ---------------------------------------------------------------------
+# simplify : nouvelles identités
+# ---------------------------------------------------------------------
+
+def test_simplify_epsilon_ou_x_etoile_x():
+    x = alt(a, b)
+    assert simplify(alt(EPS, cat(x, star(x)))) == star(x)
+    assert simplify(alt(EPS, cat(star(x), x))) == star(x)       # x* x
+    assert to_string(simplify(alt(EPS, cat(a, star(a))))) == "a*"
+
+
+def test_simplify_fusion_de_p_q_et_p_x_etoile_x_q():
+    # b | a·a*·b  =  a*·b
+    assert simplify(alt(b, cat(a, star(a), b))) == cat(star(a), b)
+    # c | a·a*·c  =  a*·c , avec b à côté (exemple du cours : (a*c|b)*)
+    assert to_string(
+        simplify(star(alt(b, c, cat(a, star(a), c))))
+    ) == "(b|a*c)*"
+
+
+def test_simplify_factorise_seulement_si_cest_plus_court():
+    # b·b* | b·b*·a | b·b*·c  ->  b·b*·(() | a | c) : 11 caractères au lieu de 13
+    b_etoile = cat(b, star(b))
+    resultat = simplify(alt(b_etoile, cat(b_etoile, a), cat(b_etoile, c)))
+    assert to_string(resultat) == "bb*(()|a|c)"
+    # a·b | a·c : 5 caractères ; factorisé a(b|c) en ferait 6 : inchangé.
+    assert to_string(simplify(alt(cat(a, b), cat(a, c)))) == "ab|ac"
+
+
+def test_simplify_factorise_un_suffixe_commun():
+    # abcd | efcd | ghcd (14 caractères)  ->  (ab|ef|gh)cd (12 caractères)
+    mots = ("ab", "ef", "gh")
+    termes = [cat(*[Sym(l) for l in m + "cd"]) for m in mots]
+    assert to_string(simplify(alt(*termes))) == "(ab|ef|gh)cd"
+
+
+def expression_aleatoire(rng, profondeur):
+    if profondeur == 0 or rng.random() < 0.2:
+        return rng.choice([a, b, a, b, EPS])
+    choix = rng.choice(["alt", "cat", "star", "motif_etoile", "prefixe"])
+    sous = lambda: expression_aleatoire(rng, profondeur - 1)
+    if choix == "star":
+        return star(sous())
+    if choix == "motif_etoile":              # p·x·x*·q | p·q
+        p, x, q = sous(), sous(), sous()
+        return alt(cat(p, x, star(x), q), cat(p, q))
+    if choix == "prefixe":                   # p·r | p·s | p·t
+        p = sous()
+        return alt(cat(p, sous()), cat(p, sous()), cat(p, sous()))
+    parties = [sous() for _ in range(rng.choice([2, 2, 3]))]
+    return alt(*parties) if choix == "alt" else cat(*parties)
+
+
+def test_simplify_conserve_le_langage_sur_des_expressions_aleatoires():
+    import random
+
+    rng = random.Random(20241113)
+    verifiees = modifiees = 0
+    while verifiees < 250:
+        expression = expression_aleatoire(rng, 3)
+        avant = to_string(expression)
+        if len(avant) > 60:
+            # Le module `re` de Python, qui sert d'arbitre, devient
+            # exponentiellement lent sur des étoiles très imbriquées.
+            continue
+        simplifiee = simplify(expression)
+        apres = to_string(simplifiee)
+        verifiees += 1
+        modifiees += simplifiee != expression
+        for mot in tous_les_mots(('a', 'b'), 5):
+            assert accepte(avant, mot) == accepte(apres, mot), (
+                avant, apres, mot,
+            )
+    # Le test serait creux si simplify ne changeait presque rien.
+    assert modifiees > 50

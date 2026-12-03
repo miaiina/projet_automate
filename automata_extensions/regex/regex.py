@@ -23,6 +23,7 @@ et non l'union ; on n'écrit donc jamais `a+b` pour une union.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Tuple
 
 # Caractères qui ne peuvent pas être des lettres d'une expression écrite.
@@ -143,7 +144,145 @@ def is_nullable(expression):
     return all(is_nullable(p) for p in expression.parts)
 
 
-def simplify(expression):
+def _facteurs(terme):
+    """Facteurs d'un terme : les parties d'une concaténation, ou le terme
+    lui-même."""
+    return list(terme.parts) if isinstance(terme, Cat) else [terme]
+
+
+def _taille(expression):
+    """Nombre de caractères de l'écriture compacte de l'expression (la
+    même que `to_string` sans l'option `verbeux`), sans vérifier les
+    lettres. Sert à comparer deux écritures."""
+    if isinstance(expression, Empty):
+        return 1
+    if isinstance(expression, Eps):
+        return 2
+    if isinstance(expression, Sym):
+        return 1
+    if isinstance(expression, Star):
+        interieur = expression.inner
+        return _taille(interieur) + 1 + (0 if isinstance(interieur, Sym) else 2)
+    total = sum(
+        _taille(p) + (2 if isinstance(p, Alt) else 0)
+        for p in expression.parts
+    )
+    if isinstance(expression, Alt):
+        total += len(expression.parts) - 1
+    return total
+
+
+def _fusionner_etoiles(termes):
+    """Dans une union, remplace  p·x·x*·q  et  p·q  par  p·x*·q  (et de
+    même avec  x*·x). C'est l'identité  p·q | p·x·x*·q = p·(() | x·x*)·q
+    = p·x*·q. Avec p et q vides, elle donne  () | x·x*  =  x*."""
+    continuer = True
+    while continuer:
+        continuer = False
+        for terme in termes:
+            facteurs = _facteurs(terme)
+            for k in range(len(facteurs) - 1):
+                a, b = facteurs[k], facteurs[k + 1]
+                if isinstance(b, Star) and b.inner == a:
+                    etoile = b
+                elif isinstance(a, Star) and a.inner == b:
+                    etoile = a
+                else:
+                    continue
+                reste = cat(*(facteurs[:k] + facteurs[k + 2:]))
+                if reste == terme or reste not in termes:
+                    continue
+                fusion = cat(*(facteurs[:k] + [etoile] + facteurs[k + 2:]))
+                termes = [
+                    fusion if t == terme else t
+                    for t in termes if t != reste
+                ]
+                continuer = True
+                break
+            if continuer:
+                break
+    return termes
+
+
+def _prefixe_commun(listes):
+    """Plus long préfixe commun à des listes de facteurs."""
+    commun = []
+    for facteurs in zip(*listes):
+        if all(f == facteurs[0] for f in facteurs):
+            commun.append(facteurs[0])
+        else:
+            break
+    return commun
+
+
+def _factoriser(termes):
+    """Factorise le plus long préfixe commun (puis le plus long suffixe
+    commun) de plusieurs termes d'une union, mais seulement si l'écriture
+    obtenue est strictement plus courte :  b·b* | b·b*·a | b·b*·c  devient
+    b·b*·(() | a | c). Les identités utilisées sont  p·r | p·s = p·(r | s)
+    et  r·q | s·q = (r | s)·q."""
+    for suffixe in (False, True):
+        def cle(t):
+            facteurs = _facteurs(t)
+            return facteurs[-1] if suffixe else facteurs[0]
+
+        groupes = {}
+        for terme in termes:
+            groupes.setdefault(cle(terme), []).append(terme)
+
+        remplacements = {}
+        for groupe in groupes.values():
+            if len(groupe) < 2:
+                continue
+            listes = [_facteurs(t)[::-1] if suffixe else _facteurs(t)
+                      for t in groupe]
+            commun = _prefixe_commun(listes)
+            restes = [cat(*(l[len(commun):][::-1] if suffixe
+                            else l[len(commun):])) for l in listes]
+            union = simplify(alt(*restes))
+            sortie = (commun[::-1] if suffixe else commun)
+            fusion = (cat(union, *sortie) if suffixe
+                      else cat(*sortie, union))
+            if _taille(fusion) < _taille(alt(*groupe)):
+                remplacements[id(groupe[0])] = (groupe, fusion)
+
+        if remplacements:
+            nouveaux, retires = [], set()
+            for terme in termes:
+                if id(terme) in retires:
+                    continue
+                if id(terme) in remplacements:
+                    groupe, fusion = remplacements[id(terme)]
+                    retires.update(id(g) for g in groupe)
+                    nouveaux.append(fusion)
+                else:
+                    nouveaux.append(terme)
+            termes = nouveaux
+    return termes
+
+
+def _simplifier_union(termes):
+    """Simplifie les termes d'une union jusqu'à ce que plus rien ne
+    change (au plus 20 passes)."""
+    for _ in range(20):
+        avant = termes
+        termes = [t for t in dict.fromkeys(termes) if not isinstance(t, Empty)]
+        interieurs_des_etoiles = {
+            t.inner for t in termes if isinstance(t, Star)
+        }
+        termes = [t for t in termes if t not in interieurs_des_etoiles]
+        if any(isinstance(t, Eps) for t in termes) and any(
+            is_nullable(t) for t in termes if not isinstance(t, Eps)
+        ):
+            termes = [t for t in termes if not isinstance(t, Eps)]
+        termes = _fusionner_etoiles(termes)
+        termes = _factoriser(termes)
+        if termes == avant:
+            break
+    return termes
+
+
+def _simplifier(expression):
     """Simplifie une expression en conservant son langage.
 
     Règles appliquées, de bas en haut, en plus de celles des
@@ -152,6 +291,11 @@ def simplify(expression):
     - x | ()      ->  x           si x contient déjà le mot vide
     - (x | ())*   ->  x*
     - x* x*       ->  x*          (deux étoiles identiques consécutives)
+    - () | x x*   ->  x*          (et x* x ; plus généralement
+                                   p q | p x x* q  ->  p x* q)
+    - factorisation du plus long préfixe ou suffixe commun d'une union,
+      seulement si l'écriture devient plus courte :
+      b b* | b b* a | b b* c  ->  b b* (() | a | c)
 
     Ce n'est pas une forme normale : deux expressions de même langage
     peuvent rester différentes après `simplify`. Complexité : O(n²) dans
@@ -187,14 +331,16 @@ def simplify(expression):
         termes.extend(
             simplifie.parts if isinstance(simplifie, Alt) else (simplifie,)
         )
-    termes = [t for t in dict.fromkeys(termes) if not isinstance(t, Empty)]
-    interieurs_des_etoiles = {t.inner for t in termes if isinstance(t, Star)}
-    termes = [t for t in termes if t not in interieurs_des_etoiles]
-    if any(isinstance(t, Eps) for t in termes) and any(
-        is_nullable(t) for t in termes if not isinstance(t, Eps)
-    ):
-        termes = [t for t in termes if not isinstance(t, Eps)]
-    return alt(*termes)
+    return alt(*_simplifier_union(termes))
+
+
+@lru_cache(maxsize=200_000)
+def simplify(expression):
+    """Simplifie une expression en conservant son langage (voir les règles
+    ci-dessous). Le résultat est mémorisé : les expressions sont des
+    objets immuables, et les algorithmes `optimum` simplifient des milliers
+    de fois les mêmes sous-expressions d'un ordre d'élimination à l'autre."""
+    return _simplifier(expression)
 
 
 # ----------------------------------------------------------------------
