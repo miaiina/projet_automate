@@ -6,7 +6,32 @@ Extension de [`automata-lib`](https://pypi.org/project/automata-lib/) 9.2.0
 (non modifiée) pour se rapprocher des fonctionnalités d'
 [AUDE](https://aude.imag.fr/), via héritage et mixins.
 
+Ce projet repose sur **[automata-lib](https://github.com/caleb531/automata)** de **Caleb Evans** (licence MIT, [documentation du projet d'origine](https://caleb531.github.io/automata/)). Son code n'est ni copié ni modifié : il est installé comme dépendance, en version **9.2.0**. Le présent dépôt est lui aussi sous licence MIT (voir [Licence](#licence)).
+
+> **Auteur :** [PRÉNOM NOM] — projet du cours INF352, L2 Informatique
+> **Vidéo de présentation :** [lien YouTube ou Release GitHub]
+> **Documentation complète (PDF) :** [`docs/documentation.pdf`](docs/documentation.pdf)
+> **Notebook de démonstration :** [`notebooks/demonstration.ipynb`](notebooks/demonstration.ipynb)
+
 ## Installation
+
+**Prérequis**
+
+- Python **3.9 ou plus récent** (testé avec 3.12) ;
+- `automata-lib` **9.2.0** ;
+- [Graphviz](https://graphviz.org/download/) (binaire `dot`) pour les rendus `svg`, `png`, `pdf` ;
+- `pygraphviz` et `coloraide` pour l'affichage automatique d'un automate dans une cellule de notebook.
+
+Récupération du projet, puis installation des dépendances (`requirements.txt`) :
+
+```bash
+git clone https://github.com/[VOTRE-COMPTE]/automata-etendu.git
+cd automata-etendu
+python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Graphviz : `sudo apt install graphviz` (Debian/Ubuntu), `brew install graphviz` (macOS), `conda install graphviz` (conda).
 
 Utilisez l'un des deux scripts fournis (conda ou venv classique), puis
 ajoutez pytest dans l'environnement activé :
@@ -65,6 +90,39 @@ a = ExtendedDFA(
 a.accessible_states()   # une fois le mixin analyse implémenté (phase 2)
 ```
 
+### Exemples d'usage courant
+
+```python
+from automata_extensions.fa.dfa import ExtendedDFA as DFA
+from automata_extensions.fa.nfa import ExtendedNFA as NFA
+
+# Nombre de « a » multiple de 3
+d = DFA(
+    states={"0", "1", "2"},
+    input_symbols={"a", "b"},
+    transitions={
+        "0": {"a": "1", "b": "0"},
+        "1": {"a": "2", "b": "1"},
+        "2": {"a": "0", "b": "2"},
+    },
+    initial_state="0",
+    final_states={"0"},
+)
+
+print(d.accepts("aaa"))                       # True
+print(d.to_regex_optimum())                   # (b|ab*ab*a)*
+print(d.derivation_tree("aaa").sequence())    # 0 => a1 => aa2 => aaa0 => aaa
+```
+
+Équivalence de deux expressions régulières, avec mot témoin :
+
+```python
+e1 = NFA.from_regex("(a|b)*abb", input_symbols={"a", "b"})
+e2 = NFA.from_regex("(a*b)*abb", input_symbols={"a", "b"})
+print(e1.is_equivalent(e2))                  # False
+print(e1.equivalence_counterexample(e2))     # aabb
+```
+
 ## Visualisation (phase 6)
 
 ```python
@@ -112,6 +170,14 @@ PYTHONPATH=~/projet_automate/automata-etendu \
   jupyter nbconvert --to notebook --execute ~/projet_automate/ressources/TD3.ipynb \
   --output-dir /tmp/essai_notebooks
 ```
+
+## Notebook de démonstration
+
+```bash
+jupyter lab notebooks/demonstration.ipynb
+```
+
+Il parcourt toutes les fonctionnalités, de la visualisation à l'algèbre des langages, et se termine par un cas pratique : décider si deux expressions régulières sont équivalentes. La documentation exhaustive (PDF) est dans [`docs/`](docs/documentation.pdf).
 
 ## Structure
 
@@ -175,3 +241,7 @@ pytest tests/test_mixins_analyse.py -v # un mixin en particulier
 - [x] Phase 7a — rattrapage de la doc : graphe (`is_accessible`, `reachable_states`, `bfs`, `dfs`, `has_cycle`, `strongly_connected_components`, `induced_subautomaton`, `copy`...), quotients (`left_quotient_word`, `right_quotient_word`, `residual_automaton`, `quotient_by`), algèbre (`syntactic_monoid`, `is_morphism_to`, `project`, `is_prefix_closed`, `prefix_closed_sublanguage`), `is_deterministic`, `is_universal`
 - [x] Phase 8 — mode pas à pas : `determinization_steps`/`determinization_table`, `moore_partitions`/`moore_partitions_str`, `to_regex_steps`/`to_regex_steps_str` (avec choix de l'ordre d'élimination) ; guide d'utilisation `GUIDE.md` testé
 - [x] Phase 7b — `pda/`, `tm/` : sous-classes minces d'automata-lib, **volontairement sans extension** (la documentation les traite comme hors du cadre des automates finis et ne décrit aucune extension pour eux) ; `regex/mixins/` vide (les algorithmes sur les expressions sont dans `regex/regex.py` et `fa/mixins/conversions.py`)
+
+## Licence
+
+Distribué sous licence **MIT** : voir [`LICENSE`](LICENSE). `automata-lib` © 2016-2025 Caleb Evans, également sous licence MIT ([projet d'origine](https://github.com/caleb531/automata)).

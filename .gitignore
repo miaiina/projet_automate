@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Environnements virtuels (conda ou venv), créés par les scripts setup_*
+# Environnements virtuels
 automate-env-clean/
 automate-env-pip/
 .venv/
@@ -13,17 +13,18 @@ venv/
 
 # Notebooks
 .ipynb_checkpoints/
+notebooks/sorties/
 
-# Rendus de visualisation générés localement (dot/svg/png/pdf)
-*.dot
-*.svg
-*.png
-*.pdf
-!Exemples.pdf
-!TD3.pdf
-!TD4.pdf
-!TD5.pdf
-!Cours06.pdf
+# Rendus de visualisation générés localement (à la racine uniquement :
+# les PDF/PNG de documentation versionnés sont rangés dans docs/ et img/)
+/*.dot
+/*.svg
+/*.png
+
+# Vidéo : > 100 Mo, déposée dans une Release GitHub (ou Git LFS), pas dans git
+*.mp4
+*.mov
+*.mkv
 
 # Divers
 .DS_Store
