@@ -316,6 +316,18 @@ class VisualisationMixin:
             )
         return chemin
 
+    def _repr_mimebundle_(self, include=None, exclude=None, **kwargs):
+        """Affichage automatique dans un notebook Jupyter, via notre rendu
+        Graphviz (`dot`). Remplace celui d'automata-lib, qui exige en plus
+        les paquets Python `pygraphviz` et `coloraide` et lève une erreur
+        s'ils manquent. Renvoie `None` (Jupyter se rabat alors sur
+        `_repr_svg_`, puis sur le texte) si Graphviz est indisponible.
+        """
+        try:
+            return {"image/svg+xml": self.svg(), "text/plain": repr(self)}
+        except (RuntimeError, OSError):
+            return None
+
     def _repr_svg_(self):
         """Affichage automatique dans un notebook Jupyter. Renvoie `None`
         (Jupyter affiche alors la représentation texte habituelle) si
