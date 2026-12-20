@@ -9,7 +9,7 @@ Extension de [`automata-lib`](https://pypi.org/project/automata-lib/) 9.2.0
 Ce projet repose sur **[automata-lib](https://github.com/caleb531/automata)** de **Caleb Evans** (licence MIT, [documentation du projet d'origine](https://caleb531.github.io/automata/)). Son code n'est ni copié ni modifié : il est installé comme dépendance, en version **9.2.0**. Le présent dépôt est lui aussi sous licence MIT (voir [Licence](#licence)).
 
 > **Auteur :** RAZAFIMAHARO Tiavina Herimiaina Gabrielle — projet du cours INF352, L2 Mathématiques-Informatiques(MIN)
-> **Vidéo de présentation :** [lien YouTube ou Release GitHub]
+> **Vidéo de présentation :** [lien YouTube ou Release GitHub]https://youtu.be/CjqsVGlikHM
 > **Documentation complète (PDF) :** [`docs/documentation.pdf`](docs/documentation.pdf)
 > **Notebook de démonstration :** [`notebooks/demonstration.ipynb`](notebooks/demonstration.ipynb)
 
